@@ -90,47 +90,48 @@ class MCPClient:
             "input_schema": tool.inputSchema
         } for tool in response.tools]
 
-        # Initial Claude API call
-        response = self.llm.messages.create(
-            model=self.model,
-            max_tokens=1000,
-            messages=messages,
-            tools=available_tools
-        )
-
-        # Process response and handle tool calls
         final_text = []
 
-        for content in response.content:
-            if content.type == 'text':
-                final_text.append(content.text)
-            elif content.type == 'tool_use':
-                tool_name = content.name
-                tool_args = content.input
+        while True:
+            response = self.llm.messages.create(
+                model=self.model,
+                max_tokens=16000,
+                messages=messages,
+                tools=available_tools
+            )
 
-                # Execute tool call
-                result = await self.session.call_tool(tool_name, tool_args)
-                final_text.append(f"[Calling tool {tool_name} with args {tool_args}]")
+            final_text.extend(
+                block.text for block in response.content if block.type == "text"
+            )
 
-                # Continue conversation with tool results
-                if hasattr(content, 'text') and content.text:
-                    messages.append({
-                        "role": "assistant",
-                        "content": content.text
-                    })
-                messages.append({
-                    "role": "user",
-                    "content": result.content
+            if response.stop_reason != "tool_use":
+                # Anything but a normal end means the answer may be incomplete
+                if response.stop_reason != "end_turn":
+                    final_text.append(f"[Stopped early: {response.stop_reason}]")
+                break
+
+            # Send back the whole assistant turn, including the tool_use blocks
+            messages.append({"role": "assistant", "content": response.content})
+
+            # One tool_result per tool_use, all in a single user message
+            tool_results = []
+            for block in response.content:
+                if block.type != "tool_use":
+                    continue
+
+                result = await self.session.call_tool(block.name, block.input)
+                final_text.append(f"[Calling tool {block.name} with args {block.input}]")
+
+                tool_results.append({
+                    "type": "tool_result",
+                    "tool_use_id": block.id,
+                    "content": "\n".join(
+                        item.text for item in result.content if hasattr(item, "text")
+                    ),
+                    "is_error": result.isError
                 })
 
-                # Get next response from Claude
-                response = self.llm.messages.create(
-                    model=self.model,
-                    max_tokens=1000,
-                    messages=messages,
-                )
-
-                final_text.append(response.content[0].text)
+            messages.append({"role": "user", "content": tool_results})
 
         return "\n".join(final_text)
 
