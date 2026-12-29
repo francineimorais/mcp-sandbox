@@ -1,7 +1,7 @@
 [project]
 name = "weather"
 version = "0.1.0"
-description = "Add your description here"
+description = "MCP server with US weather alerts and forecasts from the National Weather Service API"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

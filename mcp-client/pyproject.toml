@@ -1,7 +1,7 @@
 [project]
 name = "mcp-client"
 version = "0.1.0"
-description = "Add your description here"
+description = "Command-line MCP client that exposes a server's tools to an LLM (Anthropic or Ollama)"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
