@@ -17,3 +17,11 @@ uv sync
 cp .env.example .env   # then edit it, see mcp-client/README.md
 uv run client.py ../weather/weather.py
 ```
+
+## Contributing
+
+Contributions are welcome: fork the repository and open a pull request.
+
+## License
+
+[MIT](LICENSE)
